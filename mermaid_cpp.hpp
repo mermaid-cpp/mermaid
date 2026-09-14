@@ -55,6 +55,7 @@ private:
 } // namespace mermaid_cpp::diagrams
 
 namespace mermaid_cpp::parse_api {
+namespace core = mermaid::core;
 
 class parse_status {
 public:
@@ -113,7 +114,7 @@ public:
 
 std::ostream & operator <<(std::ostream &os, const parse_status &status);
 
-std::expected<std::unique_ptr<diagrams::diagram>, parse_status> parse_mermaid_md(std::string_view in);
+std::expected<std::unique_ptr<core::diagram>, parse_status> parse_mermaid_md(std::string_view in);
 
 std::ostream &explain_parse_error(std::ostream &os, const mermaid_cpp::parse_api::parse_status &st, std::string_view context);
 
