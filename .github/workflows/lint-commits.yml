@@ -33,7 +33,7 @@ jobs:
         steps:
             # Checkout repository.
             - name: Checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
               with:
                   fetch-depth: 0
 
@@ -51,6 +51,6 @@ jobs:
 
             # Run commit linter from parent branch.
             - name: Lint commits
-              uses: remarkablemark/commitlint@v1
+              uses: remarkablemark/commitlint@v2
               with:
                   from: ${{ env.branch }}
