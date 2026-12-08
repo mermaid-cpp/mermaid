@@ -14,13 +14,13 @@
 #include <string_view>
 // https://blog.conan.io/2024/03/21/Introducing-new-conan-visual-studio-extension.html
 // Size of ASCII art
-static const size_t new_width = 80;
+static constexpr size_t new_width = 80;
 
 // Ascii gradient
-static const std::string_view ASCII_CHARS = " .:-=+#%@@@";
+static constexpr std::string_view ASCII_CHARS = " .:-=+#%@@@";
 
 // Function to scale the luminance into an ASCII character
-char map_luminance_to_ascii(float luminance) {
+constexpr char map_luminance_to_ascii(float luminance) {
     size_t position = luminance * (ASCII_CHARS.size() - 1);
     return ASCII_CHARS[position];
 }
@@ -86,7 +86,7 @@ constexpr std::string image_to_ascii_str_(const std::span<unsigned char> &data, 
     return result;
 }
 
-std::string image_to_ascii_str(const std::span<unsigned char> &data, size_t width, size_t height, size_t channels, bool vt100 = false) {
+constexpr std::string image_to_ascii_str(const std::span<unsigned char> &data, size_t width, size_t height, size_t channels, bool vt100 = false) {
     if (vt100) {
         return image_to_ascii_str_<with_color>(data, width, height, channels);
     }
