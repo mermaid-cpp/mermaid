@@ -125,11 +125,10 @@ auto is_alpha_num_underscore = [](char c) {
 /// generic find() algorithm will be used.
 /// @returns Result of find() operation.
 template <typename Matchers, typename TokenSentinel, typename Proj = std::identity>
-constexpr decltype(auto) match_next_token(const parse_state &st, const Matchers &what, TokenSentinel token_sentinel_fn, Proj proj = {}) {
-	std::string_view token_to_match = st.parsed_string;
+constexpr decltype(auto) match_next_token(std::string_view input, const Matchers &what, TokenSentinel token_sentinel_fn, Proj proj = {}) {
 
-	auto result = std::ranges::find_if_not(token_to_match, token_sentinel_fn);
-	std::string_view t2{token_to_match.begin(), result};
+	auto result = std::ranges::find_if_not(input, token_sentinel_fn);
+	std::string_view t2{input.begin(), result};
 	if constexpr (could_find_items_by_key<Matchers, std::string_view>) {
 		return what.find(t2);
 	} else {
@@ -138,21 +137,21 @@ constexpr decltype(auto) match_next_token(const parse_state &st, const Matchers 
 }
 
 template <typename Matchers, typename Proj = std::identity>
-constexpr decltype(auto) matches_with(const parse_state &st, const Matchers &what, Proj proj = {}) {
-	return match_next_token(st, what, is_alpha_num_underscore, std::forward<Proj>(proj));
+constexpr decltype(auto) matches_with(std::string_view input, const Matchers &what, Proj proj = {}) {
+	return match_next_token(input, what, is_alpha_num_underscore, std::forward<Proj>(proj));
 }
 
 static constexpr bool test_matchers() {
 	struct test_data {
-		parse_state state;
+		std::string_view state;
 		bool matched;
 	};
 
 	constexpr test_data states[] {
-		{{.parsed_string = ""}, false},
-		{{.parsed_string = "test"}, true},
-		{{.parsed_string = "test2"}, false},
-		{{.parsed_string = "test "}, true},
+		{"", false},
+		{"test", true},
+		{"test2", false},
+		{"test ", true},
 	};
 	constexpr std::array<std::string_view, 2> matchers{"test", "sequenceDiagram"};
 	using p = std::pair<std::string_view, void(*)()>;
@@ -447,7 +446,7 @@ constexpr std::expected<std::unique_ptr<core::diagram>, parse_status> parse_merm
 		named_factory{"test", parse_test_diagram<parse_state &>}
 	};
 
-	auto parser = matches_with(state, known_diagram_parsers, [](auto &item) { return item.first; });
+	auto parser = matches_with(state.parsed_string, known_diagram_parsers, [](auto &item) { return item.first; });
 	known_diagram = parser != known_diagram_parsers.end();
 	if (known_diagram) {
 		state.advance_to(parser->first.size());
