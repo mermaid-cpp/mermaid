@@ -40,18 +40,18 @@ target_link_libraries(mermaid PRIVATE fmt::fmt)
 if(MERMAID_ENABLE_RENDERERS)
 	add_library(mermaid-renderer renderer.cpp)
 	target_compile_features(mermaid-renderer PUBLIC cxx_std_23)
-	target_link_libraries(mermaid-renderer $<BUILD_INTERFACE:canvas_ity::canvas_ity>)
+target_link_libraries(mermaid-renderer PRIVATE $<BUILD_INTERFACE:canvas_ity::canvas_ity>)
 
 	add_library(mermaid-renderer-console renderer-fmt-console.cpp)
 	target_compile_features(mermaid-renderer-console PUBLIC cxx_std_23)
-	target_link_libraries(mermaid-renderer-console fmt::fmt)
+	target_link_libraries(mermaid-renderer-console PRIVATE fmt::fmt)
 
 	add_library(mermaid-renderer-image renderer-stb-image.cpp)
 	target_compile_features(mermaid-renderer-image PUBLIC cxx_std_23)
-	target_link_libraries(mermaid-renderer-image fmt::fmt $<BUILD_INTERFACE:stb::stb>)
+	target_link_libraries(mermaid-renderer-image PRIVATE fmt::fmt $<BUILD_INTERFACE:stb::stb>)
 
 	# link all specific renderers into the umbrella lib
-	target_link_libraries(mermaid-renderer mermaid-renderer-image mermaid-renderer-console)
+	target_link_libraries(mermaid-renderer PUBLIC mermaid-renderer-image mermaid-renderer-console)
 else()
 	add_library(mermaid-renderer INTERFACE)
 endif()
