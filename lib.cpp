@@ -34,21 +34,25 @@ extern "C" int ff() {
 	return 45;
 }
 
-
 namespace mermaid::syntax {
 namespace diagrams = mermaid::diagrams;
 
 class parse_state {
 public:
 	uint64_t line, column;
-	std::string_view parsed_string;
+	std::string_view input;
 	constexpr bool has_tokens() const noexcept {
-		return parsed_string.size() > 3;
+		return input.size() != 0;
+	}
+
+	constexpr std::string_view current() const noexcept {
+		std::string_view r = input;
+		return r;
 	}
 
 	constexpr char cur_char() const noexcept {
-		return parsed_string.empty() ? '\0' :
-			parsed_string.front();
+		return input.empty() ? '\0' :
+			input.front();
 	}
 
 	constexpr size_t increment_line() noexcept {
@@ -56,40 +60,53 @@ public:
 		return ++line;
 	}
 
-	constexpr void advance_to_unsafe(size_t n) {
-		column += n;
-		parsed_string.remove_prefix(n);
-	}
-	constexpr bool advance_to(size_t n) {
-		assert(parsed_string.size() >= n);
-		if (parsed_string.size() < n) {
-			return false;
+	constexpr std::string_view advance_to(size_t n) noexcept {
+		std::string_view consumed = input;
+		auto total = std::min(n, input.size());
+		consumed.remove_suffix(consumed.size() - total);
+		auto remaining = total;
+		while (remaining > 0) {
+			auto newline_pos = input.find('\n');
+			// We found newline (possibly), but out of bounds
+			if (newline_pos >= remaining) {
+				column += remaining;
+				input.remove_prefix(remaining);
+				break;
+			}
+
+			// found newline in bounds (no underflow in -=)
+			increment_line();
+			newline_pos++;
+			remaining -= newline_pos;
+			input.remove_prefix(newline_pos);
 		}
-		advance_to_unsafe(n);
-		return true;
+
+
+		return consumed;
 	}
 
-	template <typename T>
-	constexpr bool advance_to_check(size_t n, T check_fn) {
-		n = std::min(n, parsed_string.size());
-		for (size_t i = 0; i < n; ++i) {
-			if (check_fn(*this, parsed_string[0])) {
-				advance_to_unsafe(1);
-			} else {
-				return false;
-			}
+	template <typename Fn>
+	requires std::predicate<Fn, char>
+	constexpr std::string_view take_while(Fn &&fn) noexcept(noexcept(std::invoke(fn, char{}))) {
+		std::string_view consumed{input};
+		size_t n = 0;
+		while (has_tokens() && fn(cur_char())) {
+			advance_to(1);
+			++n;
 		}
-		return true;
+
+		consumed.remove_suffix(consumed.size() - n);
+		return consumed;
 	}
 
 	/// @brief Advances until check_fn returns true.
 	/// @return true if check_fn() returns true.
 	///         false if there are no symbols.
-	template <typename T>
-	constexpr bool advance_until(T check_fn) {
-		return !advance_to_check(-1, std::not_fn(check_fn));
+	template <typename Fn>
+	requires std::predicate<Fn, char>
+	constexpr std::string_view take_until(Fn &&check_fn) {
+		return take_while(std::not_fn(check_fn));
 	}
-
 
 	/// @brief Helper for creating parse_status from current parse state
 	///        line/column.
@@ -102,8 +119,26 @@ public:
 	}
 };
 
-[[deprecated("Use starts_with_and_advance()")]] constexpr bool starts_with(const parse_state &st, std::string_view substr, bool count_chars = true) {
-		return st.parsed_string.starts_with(substr);
+constexpr bool test_new_advance() {
+	parse_state state{1,1,"fff\nff\nhueta"};
+	auto ret = state.advance_to(1);
+	assert(ret == "f");
+	assert(state.input == "ff\nff\nhueta");
+	assert(state.line == 1);
+	assert(state.column == 2);
+	ret = state.advance_to(4);
+	assert(state.input == "f\nhueta");
+	assert(ret == "ff\nf");
+	assert(state.column == 2);
+	assert(state.line == 2);
+
+	return true;
+}
+
+bool some2 = test_new_advance();
+
+constexpr bool starts_with(const parse_state &st, std::string_view substr, bool count_chars = true) {
+		return st.input.starts_with(substr);
 }
 
 template <typename Container, typename Key>
@@ -186,85 +221,41 @@ static constexpr bool test_matchers() {
 	return true;
 }
 
-// FIXME: extract all from starts_with
 constexpr bool starts_with_and_advance(parse_state &st, std::string_view substr) {
-	size_t size = std::min(substr.size(), st.parsed_string.size());
-	util::scoped_state_restorer scope_restorer(st);
+	size_t size = substr.size();
+
+	if (size > st.input.size()) {
+		return false;
+	}
 
 	for (auto i = 0; i < size; ++i) {
-		if (substr[i] != st.parsed_string[i]) {
+		if (substr[i] != st.cur_char()) {
 			return false;
 		} else {
-			st.column++;
-		}
-
-		// FIXME: for ease of impl we assume that \n increments line
-		if (substr[i] == '\n') {
-			st.increment_line();
+			st.advance_to(1);
 		}
 	}
 
-	st.parsed_string.remove_prefix(size);
-	scope_restorer.enable(false);
-	return size == substr.size();
-}
-
-constexpr bool advance_check_newline_fn(parse_state &st, char c) noexcept {
-	if (c == '\n') {
-		st.increment_line();
-		return true;
-	}
-	// sanity
-	if (c == '\0') {
-		return false;
-	}
-	st.column++;
 	return true;
 }
 
-constexpr bool advance_to_next_newline_only_fn(parse_state &st, char c) noexcept {
-	if (c == '\n') {
-		st.increment_line();
-		return false;
-	}
-
-	// sanity
-	if (c == '\0') {
-		return false;
-	}
-
-	st.column++;
-	return true;
-}
-
-constexpr bool advance_to_n_check_newline(parse_state &st, size_t n) {
-	return st.advance_to_check(n, advance_check_newline_fn);
-}
-
-constexpr bool advance_to_next_line(parse_state &st) {
-	st.advance_to_check(-1, advance_to_next_newline_only_fn);
-	if (!st.parsed_string.empty() && st.cur_char() == '\n') {
-		st.advance_to(1);
-		return true;
-	}
-	return false;
+constexpr bool advance_to_next_line(parse_state &st) noexcept {
+	st.take_until([](char c){ return c == '\n'; });
+	return st.advance_to(1).empty() == false;
 }
 
 constexpr bool skip_all_ws(parse_state &st, bool skip_newline = true) {
-	auto old_line = st.line;
-	auto old_col = st.column;
-	auto res = st.advance_to_check(st.parsed_string.size(),
-		[&skip_newline](parse_state &st, char c) {
+	auto whitespace = st.take_while([&skip_newline](char c) {
 			if (c == ' ' || c == '\t' || c == '\r') {
-				st.column++;
 				return true;
 			}
 			if (c == '\n' && skip_newline) {
-				return advance_check_newline_fn(st, c);
+				return true;
 			}
 			return false;
-		});
-	return st.line != old_line || st.column != old_col;
+			});
+
+	return whitespace.empty() == false;
 }
 
 std::ostream &explain_parse_error(std::ostream &os, const mermaid::syntax::parse_status &st, std::string_view context) {
@@ -275,7 +266,6 @@ std::ostream &explain_parse_error(std::ostream &os, const mermaid::syntax::parse
 	std::string_view line_for_context = context;
 	size_t counter = 1;
 	while (counter < st.line()) {
-
 		auto res = line_for_context.find_first_of("\n");
 		if (res == std::string_view::npos) {
 			break;
@@ -328,12 +318,12 @@ static bool test_all() {
 	static_assert(starts_with(state_c, "test_"));
 	assert(starts_with_and_advance(state, "test_") && (state.column == 6));
 	parse_state state2(1,1, "\n\n\nhuest");
-	assert(skip_all_ws(state2) && state2.parsed_string == "huest" && state2.line == 4 && state2.column == 1);
-	assert(!skip_all_ws(state2) && state2.parsed_string == "huest" && state2.line == 4 && state2.column == 1);
+	assert(skip_all_ws(state2) && state2.input == "huest" && state2.line == 4 && state2.column == 1);
+	assert(!skip_all_ws(state2) && state2.input == "huest" && state2.line == 4 && state2.column == 1);
 
 	parse_state state3(1,1, "test\nhuest\nvzhuh");
-	assert(advance_to_next_line(state3) && state3.parsed_string == "huest\nvzhuh");
-	assert(advance_to_next_line(state3) && state3.parsed_string == "vzhuh");
+	assert(advance_to_next_line(state3) && state3.input == "huest\nvzhuh");
+	assert(advance_to_next_line(state3) && state3.input == "vzhuh");
 	assert(!advance_to_next_line(state3));
 	return true;
 }
@@ -342,7 +332,7 @@ static const bool test_it = test_all();
 
 template <typename T = parse_state>
 constexpr std::expected<std::unique_ptr<core::diagram>, parse_status> parse_test_diagram(T &&state) {
-	const auto &in = state.parsed_string;
+	const auto &in = state.input;
 	std::string_view test_label =[&in, &state]() {
 		auto np = std::string_view::npos;
 
@@ -376,7 +366,7 @@ constexpr std::expected<std::unique_ptr<core::diagram>, parse_status> parse_test
 	return std::make_unique<diagrams::test_diagram>(std::string{test_label.data(), test_label.size()});
 }
 
-static_assert(parse_test_diagram(parse_state{.parsed_string = "\nTest```"}).has_value());
+static_assert(parse_test_diagram(parse_state{.input = "\nTest```"}).has_value());
 
 static constexpr void test_parser_test_diagram() {
 	struct test_data {
@@ -417,7 +407,7 @@ static constexpr void test_parser_test_diagram() {
 			*static_cast<diagrams::test_diagram*>(
 				parse_test_diagram(
 					parse_state{
-						.parsed_string = d.text})
+						.input = d.text})
 				.value().get()
 			) == d.expected;
 	};
@@ -436,7 +426,7 @@ static constexpr void test_parser_test_diagram() {
 constexpr std::expected<std::unique_ptr<core::diagram>, parse_status> parse_mermaid(parse_state &state) {
 	using namespace std::string_view_literals;
 
-	const auto &in = state.parsed_string;
+	const auto &in = state.input;
 
 
 	bool known_diagram = false;
@@ -446,19 +436,19 @@ constexpr std::expected<std::unique_ptr<core::diagram>, parse_status> parse_merm
 		named_factory{"test", parse_test_diagram<parse_state &>}
 	};
 
-	auto parser = matches_with(state.parsed_string, known_diagram_parsers, [](auto &item) { return item.first; });
+	auto parser = matches_with(state.input, known_diagram_parsers, [](auto &item) { return item.first; });
 	known_diagram = parser != known_diagram_parsers.end();
 	if (known_diagram) {
 		state.advance_to(parser->first.size());
 	}
 
-	if (state.parsed_string.empty()) {
+	if (state.input.empty()) {
 		return state.make_unexpected_status("Unexpected EOF while parsing diagram");
 	}
 
 	// skip newline after diagram type
 	if (in[0] == '\n') {
-		advance_to_n_check_newline(state, 1);
+		state.advance_to(1);
 	} else {
 		return state.make_unexpected_status(
 			known_diagram ? "Expected newline after diagram type" : "Diagram is empty", 1,
@@ -491,7 +481,7 @@ std::expected<std::unique_ptr<core::diagram>, parse_status> parse_mermaid_md(std
 						cur_chr, cur_chr == '\0' ? "EOF" : ""), 1
 				);
 	} else {
-		advance_to_n_check_newline(state, 1);
+		state.advance_to(1);
 	}
 
 	auto result = parse_mermaid(state);
