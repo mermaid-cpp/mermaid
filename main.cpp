@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iostream>
 #include <span>
+#include <type_traits>
 #include <vector>
 
 #include <assert.h>
@@ -39,40 +40,55 @@ bool render_diagram(std::string_view outfile = "out.png")
 #endif
 ;
 
-bool test_app() {
+void print_test_summary(std::string_view caption,
+		const std::invoke_result_t<decltype(mermaid::syntax::parse_mermaid_md), std::string_view> &res) {
 	auto success_parse_status = mermaid::syntax::parse_status::success();
-	// empty test.
-	{
-		auto res_empty = mermaid::syntax::parse_mermaid_md(R"(```mermaid
-	```)");
-		assert(!res_empty);
-		std::cout << res_empty.error_or(success_parse_status) << std::endl;
-	}
-
-	// clang-format off
-	auto result = mermaid::syntax::parse_mermaid_md(R"(```mermaid
-test
-```)");
-	// clang-format on
-	std::cerr << result.error_or(success_parse_status) << std::endl;
-	assert(result);
-
-	render_diagram();
-	return result.has_value();
+	std::cout << "Test \"" << caption << "\": " << res.error_or(success_parse_status) << std::endl;
 }
 
-bool test_invalid_app() {
-	auto success_parse_status = mermaid::syntax::parse_status::success();
-	auto result = mermaid::syntax::parse_mermaid_md(R"(```mermaid
-vzhuh```)");
-	std::cerr << "test invalid diag: " << result.error_or(success_parse_status) << std::endl;
+bool test_app() {
+	struct test_case {
+		std::string_view caption;
+		std::string_view input;
+		bool expected_result;
+	};
 
-	return false;
+
+	test_case tests[] {
+		{ "Invalid unknown diagram",
+		// clang-format off
+		R"(```mermaid
+vzhuh```)", false
+		// clang-format on
+		},
+		{ "Empty diagram",
+		// clang-format off
+		R"(```mermaid
+	```)", false
+		// clang-format on
+		},
+		{ R"("test" diagram)",
+		// clang-format off
+		R"(```mermaid
+test
+	```)", true
+		// clang-format on
+		},
+	};
+	for (size_t i = 1; const auto &test : tests) {
+		auto res = mermaid::syntax::parse_mermaid_md(test.input);
+
+		print_test_summary(test.caption, res);
+
+		assert(test.expected_result == (bool)res);
+		++i;
+	}
+
+	render_diagram();
+	return true;
 }
 
 int main() {
-	auto r1 = test_invalid_app();
-
 	auto r = test_app();
 	if (!r) {
 		std::cerr << "test_app() failed\n";
