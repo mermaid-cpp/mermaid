@@ -54,6 +54,8 @@ target_link_libraries(mermaid-renderer PRIVATE $<BUILD_INTERFACE:canvas_ity::can
 	target_link_libraries(mermaid-renderer PUBLIC mermaid-renderer-image mermaid-renderer-console)
 else()
 	add_library(mermaid-renderer INTERFACE)
+	target_compile_definitions(mermaid-renderer INTERFACE MERMAID_NO_RENDERERS=1)
+	mermaid_log(STATUS "Info: mermaid will be built w/o actual renderers")
 endif()
 
 
@@ -74,13 +76,7 @@ if(MERMAID_BUILD_TESTAPP)
 
 	# Main testapp (PoC).
 	add_executable(mermaid_testapp main.cpp)
-	target_link_libraries(mermaid_testapp mermaid)
-	if(MERMAID_ENABLE_RENDERERS)
-		target_link_libraries(mermaid_testapp mermaid-renderer)
-	else()
-		target_compile_definitions(mermaid_testapp PRIVATE MERMAID_NO_RENDERERS=1)
-		mermaid_log(STATUS "Info: testapp will be w/o actual renderers")
-	endif()
+	target_link_libraries(mermaid_testapp mermaid mermaid-renderer)
 
 	# add font if found
 	if(MERMAID_TESTAPP_TTF_FILENAME)
