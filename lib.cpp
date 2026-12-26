@@ -119,21 +119,29 @@ public:
 	}
 };
 
+constexpr void mermaid_expect(bool cond, const char *msg = "Assertion failed") {
+	if (!cond) {
+		throw msg;
+	}
+}
+
 constexpr bool test_new_advance() {
 	parse_state state{1,1,"fff\nff\nhueta"};
 	auto ret = state.advance_to(1);
-	assert(ret == "f");
-	assert(state.input == "ff\nff\nhueta");
-	assert(state.line == 1);
-	assert(state.column == 2);
+	mermaid_expect(ret == "f", "Expected 'f' in consumed token");
+	mermaid_expect(state.input == "ff\nff\nhueta", "The remaining string must trim first 'f' and starts with 'ff");
+	mermaid_expect(state.line == 1, "The line should not advance");
+	mermaid_expect(state.column == 2, "The advance(1) must increment column 1 -> 2");
 	ret = state.advance_to(4);
-	assert(state.input == "f\nhueta");
-	assert(ret == "ff\nf");
-	assert(state.column == 2);
-	assert(state.line == 2);
+	mermaid_expect(state.input == "f\nhueta");
+	mermaid_expect(ret == "ff\nf");
+	mermaid_expect(state.column == 2);
+	mermaid_expect(state.line == 2);
 
 	return true;
 }
+
+static_assert(test_new_advance());
 
 bool some2 = test_new_advance();
 
@@ -312,23 +320,23 @@ std::ostream & operator <<(std::ostream &os, const parse_status &status) {
 }
 
 // tests
-static bool test_all() {
+static constexpr bool test_all() {
 	constexpr parse_state state_c(1,1, "test_huest");
 	parse_state state(1,1, "test_huest");
 	static_assert(starts_with(state_c, "test_"));
-	assert(starts_with_and_advance(state, "test_") && (state.column == 6));
+	mermaid_expect(starts_with_and_advance(state, "test_") && (state.column == 6));
 	parse_state state2(1,1, "\n\n\nhuest");
-	assert(skip_all_ws(state2) && state2.input == "huest" && state2.line == 4 && state2.column == 1);
-	assert(!skip_all_ws(state2) && state2.input == "huest" && state2.line == 4 && state2.column == 1);
+	mermaid_expect(skip_all_ws(state2) && state2.input == "huest" && state2.line == 4 && state2.column == 1);
+	mermaid_expect(!skip_all_ws(state2) && state2.input == "huest" && state2.line == 4 && state2.column == 1);
 
 	parse_state state3(1,1, "test\nhuest\nvzhuh");
-	assert(advance_to_next_line(state3) && state3.input == "huest\nvzhuh");
-	assert(advance_to_next_line(state3) && state3.input == "vzhuh");
-	assert(!advance_to_next_line(state3));
+	mermaid_expect(advance_to_next_line(state3) && state3.input == "huest\nvzhuh");
+	mermaid_expect(advance_to_next_line(state3) && state3.input == "vzhuh");
+	mermaid_expect(!advance_to_next_line(state3));
 	return true;
 }
 
-static const bool test_it = test_all();
+static_assert(test_all());
 
 template <typename T = parse_state>
 constexpr std::expected<std::unique_ptr<core::diagram>, parse_status> parse_test_diagram(T &&state) {
