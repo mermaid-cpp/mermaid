@@ -25,7 +25,7 @@ char map_luminance_to_ascii(float luminance) {
 }
 
 // Function to convert image to ASCII art
-void image_to_ascii(const std::span<unsigned char> &data, size_t width, size_t height, size_t channels) {
+void image_to_ascii(const std::span<const unsigned char> &data, size_t width, size_t height, size_t channels) {
     // Adjust aspect ratio for ASCII art
     size_t new_height = static_cast<int>(static_cast<double>(height) / width * new_width * 0.45);
 

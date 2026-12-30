@@ -20,9 +20,9 @@ namespace fs = std::filesystem;
 
 std::vector<char> load_ttf_file(const fs::path &p = MERMAID_TESTAPP_TTF_FILENAME);
 
-void image_to_ascii(const std::span<unsigned char> &data, size_t width, size_t height, size_t channels);
+void image_to_ascii(const std::span<const unsigned char> &data, size_t width, size_t height, size_t channels);
 
-void image_data_to_file(const std::span<unsigned char> &data, size_t width, size_t height, size_t channels, std::filesystem::path outfile);
+void image_data_to_file(const std::span<const unsigned char> &data, size_t width, size_t height, size_t channels, std::filesystem::path outfile);
 
 
 bool render_diagram(std::string_view outfile) {
