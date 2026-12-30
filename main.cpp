@@ -7,7 +7,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <span>
 #include <type_traits>
 #include <vector>
 
@@ -26,10 +25,6 @@ std::vector<char> load_ttf_file(const fs::path &p) {
 	font.read(vec.data(), sz);
 	return vec;
 }
-
-void image_to_ascii(const std::span<unsigned char> &data, size_t width, size_t height, size_t channels);
-
-void image_data_to_file(const std::span<unsigned char> &data, size_t width, size_t height, size_t channels, std::filesystem::path outfile);
 
 bool render_diagram(std::string_view outfile = "out.png")
 #ifdef MERMAID_NO_RENDERERS
