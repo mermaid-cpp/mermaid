@@ -94,7 +94,7 @@ if(MERMAID_BUILD_TESTAPP)
 
 	if(MERMAID_BUILD_TESTS)
 		enable_testing()
-		add_test(NAME testapp COMMAND ${CMAKE_CURRENT_BUILD_DIR}/mermaid_testapp)
+		add_test(NAME testapp COMMAND ${CMAKE_CURRENT_BINARY_DIR}/mermaid_testapp)
 		set_tests_properties(testapp PROPERTIES LABELS "unit;testapp")
 	endif()
 endif()
